@@ -116,14 +116,20 @@ router.post('/calculate', async (req, res) => {
     let materialsList: any[] = []
     if (ids.length) {
       const placeholders = ids.map(() => '?').join(',')
-      const result = await query(`SELECT id, pegada_carbono, unidade FROM materials WHERE id IN (${placeholders})`, ids)
+      const result = await query(
+        `SELECT id, nome, pegada_carbono, unidade, custo_unitario FROM materials WHERE id IN (${placeholders})`,
+        ids,
+      )
       materialsList = result.rows
     }
-    const impact = calculateProjectImpact(
-      (items || []).map((it: any) => ({ materialId: it.material_id || it.materialId, quantidade: it.quantidade })),
-      materialsList
+    const calculation = calculateProjectImpact(
+      (items || []).map((it: any) => ({
+        materialId: it.material_id || it.materialId,
+        quantidade: it.quantidade,
+      })),
+      materialsList,
     )
-    res.json(impact)
+    res.json(calculation)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'calculation_error' })

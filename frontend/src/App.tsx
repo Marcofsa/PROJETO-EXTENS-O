@@ -42,6 +42,21 @@ type ProjectItem = {
 
 type ResultState = {
   apiTotal?: number;
+  apiCostTotal?: number;
+  apiPricedItems?: number;
+  apiUnpricedItems?: number;
+  apiImpactPerReal?: number | null;
+  apiBreakdown?: Array<{
+    id: string;
+    nome: string;
+    unidade: string;
+    quantidade: number;
+    pegada_carbono_unitaria: number;
+    impacto_kgco2eq: number;
+    custo_unitario_brl: number | null;
+    custo_total_brl: number | null;
+    impacto_por_real: number | null;
+  }>;
   error?: string;
   calculatedAt?: string;
 } | null;
@@ -394,6 +409,11 @@ export default function App() {
       const data = await response.json();
       setResult({
         apiTotal: data?.pegada_carbono_kg,
+        apiCostTotal: data?.custo_total_brl,
+        apiPricedItems: data?.itens_com_custo,
+        apiUnpricedItems: data?.itens_sem_custo,
+        apiImpactPerReal: data?.impacto_por_real ?? null,
+        apiBreakdown: Array.isArray(data?.breakdown) ? data.breakdown : [],
         calculatedAt: new Date().toISOString(),
       });
     } catch (calcError) {
@@ -536,11 +556,22 @@ export default function App() {
   const numberFmt = new Intl.NumberFormat("pt-BR", {
     maximumFractionDigits: 2,
   });
+  const currencyFmt = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 2,
+  });
 
   const breakdown = items.map((item) => {
     const material = materials.find((entry) => entry.id === item.materialId);
     const factor = material?.pegada_carbono ? Number(material.pegada_carbono) : 0;
     const impact = Number(item.quantidade) * factor;
+    const unitCost =
+      material?.custo_unitario != null ? Number(material.custo_unitario) : null;
+    const totalCost =
+      unitCost != null && Number.isFinite(unitCost)
+        ? Number(item.quantidade) * unitCost
+        : null;
 
     return {
       id: item.materialId,
@@ -549,13 +580,49 @@ export default function App() {
       quantidade: Number(item.quantidade),
       fator: factor,
       impacto: impact,
+      custoUnitario: unitCost,
+      custoTotal: totalCost,
+      impactoPorReal:
+        totalCost && totalCost > 0 ? impact / totalCost : null,
     };
   });
 
   const totalImpact = breakdown.reduce((acc, item) => acc + item.impacto, 0);
+  const totalCost = breakdown.reduce(
+    (acc, item) => acc + (item.custoTotal || 0),
+    0,
+  );
+  const displayTotalImpact =
+    typeof result?.apiTotal === "number" ? result.apiTotal : totalImpact;
+  const displayTotalCost =
+    typeof result?.apiCostTotal === "number" ? result.apiCostTotal : totalCost;
   const topBreakdown = [...breakdown]
     .sort((a, b) => b.impacto - a.impacto)
     .slice(0, 6);
+  const highestCostItem = [...breakdown]
+    .filter((item) => item.custoTotal != null)
+    .sort((a, b) => (b.custoTotal || 0) - (a.custoTotal || 0))[0];
+  const pricedItemsCount = breakdown.filter(
+    (item) => item.custoTotal != null,
+  ).length;
+  const unpricedItemsCount = breakdown.length - pricedItemsCount;
+  const displayPricedItems =
+    typeof result?.apiPricedItems === "number"
+      ? result.apiPricedItems
+      : pricedItemsCount;
+  const displayUnpricedItems =
+    typeof result?.apiUnpricedItems === "number"
+      ? result.apiUnpricedItems
+      : unpricedItemsCount;
+  const costEfficiencyLeader = [...breakdown]
+    .filter(
+      (item) =>
+        item.impactoPorReal != null &&
+        Number.isFinite(item.impactoPorReal) &&
+        item.custoTotal != null &&
+        item.custoTotal > 0,
+    )
+    .sort((a, b) => (a.impactoPorReal || 0) - (b.impactoPorReal || 0))[0];
 
   const chartColors = [
     "#0f766e",
@@ -602,14 +669,44 @@ export default function App() {
     ],
   };
 
+  const costVsImpactData = {
+    labels: breakdown.map((item) => item.nome),
+    datasets: [
+      {
+        label: "Impacto (kgCO2eq)",
+        data: breakdown.map((item) => item.impacto),
+        yAxisID: "yImpact",
+        backgroundColor: "rgba(15, 118, 110, 0.78)",
+        borderRadius: 12,
+      },
+      {
+        label: "Custo total (R$)",
+        data: breakdown.map((item) => item.custoTotal || 0),
+        yAxisID: "yCost",
+        backgroundColor: "rgba(194, 65, 12, 0.72)",
+        borderRadius: 12,
+      },
+    ],
+  };
+
   function exportToExcel() {
     if (breakdown.length === 0) return;
 
     const summaryRows = [
       {
         metric: "Pegada total (kgCO2eq)",
-        value: totalImpact,
+        value: displayTotalImpact,
         api_total: result?.apiTotal ?? "",
+      },
+      {
+        metric: "Custo total (R$)",
+        value: displayTotalCost,
+        api_total: "",
+      },
+      {
+        metric: "Itens com custo cadastrado",
+        value: displayPricedItems,
+        api_total: "",
       },
     ];
 
@@ -620,11 +717,21 @@ export default function App() {
       unidade: item.unidade,
       coeficiente: item.fator,
       impacto_kgco2eq: item.impacto,
+      custo_unitario_brl: item.custoUnitario ?? "",
+      custo_total_brl: item.custoTotal ?? "",
+      impacto_por_real: item.impactoPorReal ?? "",
     }));
 
     const topRows = topBreakdown.map((item) => ({
       nome: item.nome,
       impacto_kgco2eq: item.impacto,
+    }));
+
+    const comparisonRows = breakdown.map((item) => ({
+      nome: item.nome,
+      impacto_kgco2eq: item.impacto,
+      custo_total_brl: item.custoTotal ?? "",
+      impacto_por_real: item.impactoPorReal ?? "",
     }));
 
     const workbook = XLSX.utils.book_new();
@@ -642,6 +749,11 @@ export default function App() {
       workbook,
       XLSX.utils.json_to_sheet(topRows),
       "TopCarbono",
+    );
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(comparisonRows),
+      "CustoImpacto",
     );
 
     const fileName = `impacto_carbono_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -829,12 +941,12 @@ export default function App() {
               tone="accent"
             />
             <StatCard
-              label="Quantidade total"
-              value={numberFmt.format(totalItems)}
+              label="Custo estimado"
+              value={currencyFmt.format(displayTotalCost)}
             />
             <StatCard
               label="Pegada estimada"
-              value={`${numberFmt.format(totalImpact)} kgCO2eq`}
+              value={`${numberFmt.format(displayTotalImpact)} kgCO2eq`}
               tone="success"
             />
           </div>
@@ -882,7 +994,7 @@ export default function App() {
                       <div>
                         <span className="impact-hero__label">Pegada total</span>
                         <strong className="impact-hero__value">
-                          {numberFmt.format(totalImpact)} kgCO2eq
+                          {numberFmt.format(displayTotalImpact)} kgCO2eq
                         </strong>
                       </div>
                       <div className="impact-hero__meta">
@@ -895,6 +1007,17 @@ export default function App() {
                       </div>
                     </div>
 
+                    {displayUnpricedItems > 0 && (
+                      <div
+                        className="alert alert-warning app-alert mb-3"
+                        role="alert"
+                      >
+                        {displayUnpricedItems} item(ns) estao sem custo unitario
+                        cadastrado. O comparativo de custo considera apenas os
+                        itens com preco preenchido.
+                      </div>
+                    )}
+
                     <div className="mini-highlight-grid">
                       <div className="mini-highlight">
                         <span>Itens avaliados</span>
@@ -903,6 +1026,14 @@ export default function App() {
                       <div className="mini-highlight">
                         <span>Maior emissor</span>
                         <strong>{topBreakdown[0]?.nome || "Sem dados"}</strong>
+                      </div>
+                      <div className="mini-highlight">
+                        <span>Custo total</span>
+                        <strong>{currencyFmt.format(displayTotalCost)}</strong>
+                      </div>
+                      <div className="mini-highlight">
+                        <span>Maior custo</span>
+                        <strong>{highestCostItem?.nome || "Sem dados"}</strong>
                       </div>
                     </div>
 
@@ -931,6 +1062,43 @@ export default function App() {
                           </div>
                         </div>
                         <div className="chart-panel">
+                          <h3>Custo x impacto por item</h3>
+                          <div className="chart-box">
+                            <Bar
+                              data={costVsImpactData}
+                              options={{
+                                responsive: true,
+                                scales: {
+                                  x: {
+                                    ticks: { color: chartTextColor },
+                                    grid: { display: false },
+                                  },
+                                  yImpact: {
+                                    type: "linear",
+                                    position: "left",
+                                    ticks: { color: chartTextColor },
+                                    grid: { color: chartGridColor },
+                                  },
+                                  yCost: {
+                                    type: "linear",
+                                    position: "right",
+                                    ticks: {
+                                      color: chartTextColor,
+                                      callback: (value) => `R$ ${value}`,
+                                    },
+                                    grid: { drawOnChartArea: false },
+                                  },
+                                },
+                                plugins: {
+                                  legend: {
+                                    labels: { color: chartTextColor },
+                                  },
+                                },
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div className="chart-panel">
                           <h3>Maiores emissores</h3>
                           <div className="chart-box">
                             <Doughnut
@@ -950,6 +1118,27 @@ export default function App() {
                       </div>
                     )}
 
+                    <div className="comparison-strip">
+                      <div className="comparison-strip__card">
+                        <span>Impacto por custo</span>
+                        <strong>
+                          {(result?.apiImpactPerReal ?? null) != null
+                            ? `${numberFmt.format(result?.apiImpactPerReal || 0)} kgCO2eq/R$`
+                            : displayTotalCost > 0
+                              ? `${numberFmt.format(displayTotalImpact / displayTotalCost)} kgCO2eq/R$`
+                            : "Sem custo"}
+                        </strong>
+                      </div>
+                      <div className="comparison-strip__card">
+                        <span>Melhor eficiencia</span>
+                        <strong>
+                          {costEfficiencyLeader
+                            ? costEfficiencyLeader.nome
+                            : "Sem dados"}
+                        </strong>
+                      </div>
+                    </div>
+
                     <div className="table-responsive">
                       <table className="table align-middle">
                         <thead>
@@ -958,6 +1147,8 @@ export default function App() {
                             <th className="text-end">Quantidade</th>
                             <th className="text-end">Coeficiente</th>
                             <th className="text-end">Impacto</th>
+                            <th className="text-end">Custo total</th>
+                            <th className="text-end">Impacto/R$</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -976,6 +1167,16 @@ export default function App() {
                               </td>
                               <td className="text-end fw-semibold" data-label="Impacto">
                                 {numberFmt.format(item.impacto)} kgCO2eq
+                              </td>
+                              <td className="text-end" data-label="Custo total">
+                                {item.custoTotal != null
+                                  ? currencyFmt.format(item.custoTotal)
+                                  : "Nao informado"}
+                              </td>
+                              <td className="text-end" data-label="Impacto/R$">
+                                {item.impactoPorReal != null
+                                  ? `${numberFmt.format(item.impactoPorReal)} kgCO2eq/R$`
+                                  : "Sem base"}
                               </td>
                             </tr>
                           ))}

@@ -1,75 +1,257 @@
-# Documentação técnica de usabilidade
+# Documentação Técnica de Usabilidade
 
 ## Objetivo
-A Calculadora de Sustentabilidade permite cadastrar materiais, montar um conjunto de itens de um projeto e calcular a pegada de carbono total em $kgCO_2eq$.
+
+A Calculadora de Sustentabilidade permite:
+
+- cadastrar materiais
+- montar uma composição de projeto
+- calcular pegada de carbono total
+- calcular custo estimado total
+- comparar custo e impacto por item
+
+O foco atual da aplicação é apoiar análises rápidas de materiais de construção com leitura visual simples.
 
 ## Público-alvo
-- Usuários finais (alunos, pesquisadores, gestores de projetos)
-- Administradores de catálogo
+
+- alunos
+- pesquisadores
+- gestores de projetos
+- administradores do catálogo de materiais
 
 ## Requisitos mínimos
-- Navegador moderno (Chrome, Edge, Firefox, Safari)
-- Conexão com a API local (por padrão http://localhost:4000)
+
+- navegador moderno: Chrome, Edge, Firefox ou Safari
+- backend ativo, por padrão em `http://localhost:4000`
+- frontend ativo, por padrão em `http://localhost:3000`
 
 ## Acesso
-1. Inicie o frontend e o backend conforme o [README.md](README.md).
-2. Acesse o frontend (URL exibida pelo Vite).
+
+1. Inicie backend e frontend conforme o [README.md](../README.md).
+2. Abra a interface web no navegador.
 3. Faça login ou crie uma conta.
 
-> A primeira conta criada via cadastro também recebe permissão de administrador.
+Observação:
+a primeira conta criada por cadastro recebe permissão de administrador.
 
-## Navegação principal
-### 1) Autenticação
-- **Entrar**: informe email e senha.
-- **Cadastrar**: registre um novo usuário.
-- Validações:
-  - Email obrigatório
-  - Senha com pelo menos 6 caracteres
+## Fluxo principal de uso
 
-### 2) Catálogo de materiais
-- **Abrir catálogo**: botão de acesso na tela principal.
-- **Filtrar**: por categoria ou por termo de busca.
-- **Visualizar**: lista com id, nome, categoria, unidade, pegada de carbono e custo.
-- **Criar** (admin ou usuário): preencha id, nome, unidade e coeficiente de carbono.
-- **Editar**: clique em editar um material e altere campos.
-- **Excluir**: remove um material (confirmação requerida).
+### 1. Autenticação
 
-**Permissões**
-- Usuário comum: acessa apenas materiais do próprio usuário.
-- Administrador: acessa materiais globais (sem user_id) e seus próprios.
+Na tela inicial, o usuário pode:
 
-### 3) Itens do projeto
-- **Adicionar item**: selecione um material e informe a quantidade.
-- **Remover item**: exclua itens adicionados antes do cálculo.
-- **Total de itens**: exibido no resumo.
+- entrar com email e senha
+- criar uma nova conta
 
-### 4) Cálculo de impacto
-- **Calcular**: envia os itens para a API.
-- **Fórmula**: para cada item, $impacto = quantidade \times pegada\_carbono$.
-- **Resultado**: total em $kgCO_2eq$.
-- **Detalhamento**: tabela com impacto por material e gráficos (barras e rosca).
+Validações atuais:
 
-### 5) Exportação
-- **Excel**: exporta o detalhamento e o total do projeto.
+- email é obrigatório
+- senha é obrigatória
+- senha deve ter pelo menos 6 caracteres
 
-### 6) Tema e status
-- **Tema**: alternância claro/escuro no botão flutuante.
-- **Status de rede**: indicador online/offline para orientação do usuário.
+Mensagens comuns:
+
+- `Preencha email e senha.`
+- `A senha deve ter ao menos 6 caracteres.`
+- `Email já cadastrado.`
+- `Email ou senha inválidos.`
+
+### 2. Catálogo de materiais
+
+Após login, o usuário pode abrir e manter o catálogo de materiais.
+
+Recursos disponíveis:
+
+- cadastrar material
+- editar material
+- excluir material
+- buscar por nome
+- filtrar por categoria
+
+Campos usados no fluxo principal:
+
+- `id`
+- `nome`
+- `categoria`
+- `unidade`
+- `pegada_carbono`
+- `custo_unitario`
+
+Regras de permissão atuais:
+
+- usuário comum acessa apenas materiais do próprio usuário
+- administrador acessa materiais globais e materiais próprios
+
+Boas práticas:
+
+- usar nomes claros e padronizados
+- manter categorias consistentes
+- preencher `custo_unitario` sempre que possível para liberar o comparativo financeiro
+- padronizar unidades como `kg`, `m2`, `m3`, `un`
+
+### 3. Montagem do projeto
+
+O projeto é montado na interface por meio da inclusão de itens.
+
+Cada item contém:
+
+- material selecionado
+- quantidade
+
+Recursos disponíveis:
+
+- buscar material antes de selecionar
+- adicionar item ao projeto
+- remover item do projeto
+- limpar todos os itens
+
+Comportamento atual:
+
+- os itens da composição principal ainda ficam em memória no frontend
+- ao sair da sessão, a composição atual não é preservada nessa tela
+
+### 4. Cálculo de impacto e custo
+
+Ao clicar em `Calcular impacto`, a interface envia os itens para a API.
+
+O backend retorna:
+
+- pegada total de carbono
+- custo total estimado
+- quantidade de itens com custo preenchido
+- quantidade de itens sem custo preenchido
+- impacto por real investido
+- breakdown detalhado por item
+
+Lógica atual:
+
+- `impacto = quantidade x pegada_carbono`
+- `custo_total_item = quantidade x custo_unitario`
+- `impacto_por_real = impacto / custo_total_item`
+
+Se um item não tiver `custo_unitario`, ele:
+
+- continua participando do cálculo de carbono
+- não entra no custo total
+- é sinalizado no aviso da interface
+
+### 5. Visualização do resultado
+
+Depois do cálculo, a interface mostra:
+
+- pegada total
+- leitura retornada pela API
+- custo total
+- maior emissor
+- maior item em custo
+- impacto por custo
+- melhor eficiência entre os itens com preço
+
+Também são exibidos:
+
+- gráfico de impacto por item
+- gráfico de custo x impacto por item
+- gráfico de maiores emissores
+- tabela detalhada com quantidade, coeficiente, impacto, custo total e impacto por real
+
+### 6. Exportação
+
+O botão `Exportar Excel` gera uma planilha com múltiplas abas.
+
+Conteúdo exportado:
+
+- resumo
+- itens
+- top de emissões
+- comparativo custo x impacto
+
+Isso permite levar a análise para apresentação, auditoria ou refinamento externo.
+
+### 7. Tema e status de rede
+
+Recursos auxiliares da interface:
+
+- alternância entre tema claro e escuro
+- indicador online/offline
+
+Objetivo:
+
+- melhorar legibilidade
+- informar rapidamente se a aplicação está conectada
 
 ## Boas práticas de uso
-- Padronize unidades (ex.: kg, m², m³) para consistência na comparação.
-- Mantenha o catálogo de materiais organizado por categoria.
-- Use nomes descritivos para facilitar busca e auditoria.
 
-## Mensagens comuns e resolução
-- **Falha ao carregar materiais**: verifique se a API está disponível.
-- **Falha ao autenticar**: confirme email e senha.
-- **Falha ao salvar/remover material**: confirme permissão e conexão.
-- **Erro de cálculo**: verifique se há itens e materiais válidos.
+- mantenha o catálogo revisado antes de calcular
+- preencha `custo_unitario` para os materiais relevantes
+- evite misturar unidades para o mesmo tipo de material
+- revise materiais com maior impacto antes de exportar o relatório
+- use o filtro por categoria para manter o catálogo navegável
+
+## Mensagens e resolução de problemas
+
+### Falha ao carregar materiais
+
+Possíveis causas:
+
+- backend desligado
+- erro de conexão
+- usuário sem acesso aos materiais esperados
+
+Ação recomendada:
+
+- verificar se a API está ativa em `http://localhost:4000`
+
+### Falha ao autenticar
+
+Possíveis causas:
+
+- email inválido
+- senha incorreta
+- backend indisponível
+
+Ação recomendada:
+
+- revisar credenciais
+- testar novo login
+
+### Falha ao salvar ou remover material
+
+Possíveis causas:
+
+- conexão indisponível
+- permissão insuficiente
+- erro de dados no material
+
+Ação recomendada:
+
+- confirmar login atual
+- revisar os campos obrigatórios
+
+### Falha ao calcular impacto
+
+Possíveis causas:
+
+- nenhum item no projeto
+- item com material inexistente
+- backend indisponível
+
+Ação recomendada:
+
+- revisar a composição
+- tentar novo cálculo após recarregar os materiais
 
 ## Limitações conhecidas
-- A aplicação depende da disponibilidade do backend local.
-- Não há controle de versão de catálogo; alterações são imediatas.
+
+- a composição principal do projeto ainda não é persistida automaticamente na interface
+- a autenticação atual não usa sessão persistente nem JWT
+- alterações no catálogo são imediatas e não possuem versionamento
+- o cálculo financeiro depende da existência de `custo_unitario`
+- as rotas de projetos existem no backend, mas ainda não dirigem o fluxo principal do frontend
 
 ## Suporte
-Registre problemas no repositório ou contate o responsável técnico do projeto.
+
+Em caso de erro ou comportamento inesperado:
+
+- registre o problema no repositório
+- anexe contexto do fluxo executado
+- informe se o erro ocorreu no login, catálogo, cálculo ou exportação
