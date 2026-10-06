@@ -1,11 +1,19 @@
 import { Router } from 'express'
 const bcrypt = require('bcryptjs')
 import { query } from '../db'
+import { createHash, randomBytes } from 'crypto'
 
 const router = Router()
 
 function normalizeEmail(email: string) {
     return email.trim().toLowerCase()
+}
+
+async function createSession(userId: number) {
+    const token = randomBytes(32).toString('hex')
+    const hash = createHash('sha256').update(token).digest('hex')
+    await query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES(?,?,datetime('now','+1 day'))", [hash, userId])
+    return token
 }
 
 router.post('/auth/register', async (req, res) => {
@@ -28,7 +36,8 @@ router.post('/auth/register', async (req, res) => {
         await query('INSERT INTO users(email, password_hash, is_admin) VALUES(?, ?, ?)', [normalizedEmail, hash, isAdmin])
         const created = await query('SELECT id, email, is_admin, criado_em FROM users WHERE email = ?', [normalizedEmail])
         const row = created.rows[0]
-        res.status(201).json({ id: row.id, email: row.email, is_admin: Boolean(row.is_admin) })
+        const token = await createSession(row.id)
+        res.status(201).json({ id: row.id, email: row.email, is_admin: Boolean(row.is_admin), token })
     } catch (err: any) {
         if (String(err?.message || '').includes('UNIQUE')) {
             return res.status(409).json({ error: 'email_exists' })
@@ -51,10 +60,37 @@ router.post('/auth/login', async (req, res) => {
         const ok = await bcrypt.compare(String(password), String(user.password_hash))
         if (!ok) return res.status(401).json({ error: 'invalid_credentials' })
 
-        res.json({ id: user.id, email: user.email, is_admin: Boolean(user.is_admin) })
+        const token = await createSession(user.id)
+        res.json({ id: user.id, email: user.email, is_admin: Boolean(user.is_admin), token })
     } catch (err) {
         console.error(err)
         res.status(500).json({ error: 'auth_error' })
+    }
+})
+
+router.post('/auth/logout', async (req, res) => {
+    const token = req.header('Authorization')?.replace(/^Bearer /, '')
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return res.status(204).send()
+    try {
+        const hash = createHash('sha256').update(token).digest('hex')
+        await query('DELETE FROM auth_sessions WHERE token_hash = ?', [hash])
+        res.status(204).send()
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ error: 'logout_error' })
+    }
+})
+
+router.post('/auth/logout', async (req, res) => {
+    const token = req.header('Authorization')?.replace(/^Bearer /, '')
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return res.status(204).send()
+    try {
+        const hash = createHash('sha256').update(token).digest('hex')
+        await query('DELETE FROM auth_sessions WHERE token_hash = ?', [hash])
+        res.status(204).send()
+    } catch (err) {
+        console.error(err)
+        res.status(500).json({ error: 'logout_error' })
     }
 })
 

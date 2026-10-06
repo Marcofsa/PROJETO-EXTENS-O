@@ -579,6 +579,23 @@ textarea {
   font-size: 1.12rem;
 }
 
+.ods-panel h3 { font-size: 1.18rem; margin: 22px 0 12px; }
+.ods-panel h4 { font-size: 1.05rem; }
+.ods-fields, .ods-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ods-fields--rates, .ods-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ods-fields label { display: grid; gap: 8px; font-weight: 700; }
+.ods-items, .ods-version-list { display: grid; gap: 12px; margin-top: 16px; }
+.ods-item, .ods-metric, .ods-version, .ods-explanation {
+  padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-strong);
+}
+.ods-item small, .ods-metric small { display: block; margin-top: 10px; color: var(--muted); }
+.ods-item .ods-fields { margin-top: 12px; }
+.ods-metric span, .ods-metric strong { display: block; }
+.ods-metric strong { margin-top: 8px; font-size: 1.1rem; }
+.ods-version summary { cursor: pointer; font-weight: 700; }
+.ods-version .table-responsive { margin: 12px 0; }
+.ods-explanation { margin-top: 18px; }
+
 .catalog-preview__item span {
   font-weight: 700;
 }
@@ -888,6 +905,8 @@ html[data-theme="dark"] .project-item-card .badge.text-bg-light {
   .comparison-strip {
     grid-template-columns: 1fr;
   }
+
+  .ods-fields, .ods-fields--rates, .ods-metrics { grid-template-columns: 1fr; }
 
   .impact-hero {
     grid-template-columns: 1fr;

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Ods12Panel from "./Ods12Panel";
 import * as XLSX from "xlsx";
 import { Bar, Doughnut } from "react-chartjs-2";
 import {
@@ -27,12 +28,18 @@ type Material = {
   pegada_carbono: number;
   categoria?: string;
   custo_unitario?: number;
+  consumo_agua?: number | null;
+  potencial_reciclagem?: number | null;
+  vida_util?: number | null;
+  fonte_dados?: string | null;
+  data_referencia?: string | null;
 };
 
 type User = {
   id: number;
   email: string;
   is_admin?: boolean;
+  token: string;
 };
 
 type ProjectItem = {
@@ -281,6 +288,11 @@ export default function App() {
     unidade: "",
     pegada_carbono: "",
     custo_unitario: "",
+    consumo_agua: "",
+    potencial_reciclagem: "",
+    vida_util: "",
+    fonte_dados: "",
+    data_referencia: "",
   });
 
   async function loadMaterials() {
@@ -379,6 +391,12 @@ export default function App() {
   }
 
   function handleLogout() {
+    if (user?.token) {
+      void fetch(apiUrl("/api/auth/logout"), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${user.token}` },
+      }).catch(() => undefined);
+    }
     setUser(null);
     setItems([]);
     setResult(null);
@@ -434,6 +452,11 @@ export default function App() {
       unidade: "",
       pegada_carbono: "",
       custo_unitario: "",
+      consumo_agua: "",
+      potencial_reciclagem: "",
+      vida_util: "",
+      fonte_dados: "",
+      data_referencia: "",
     });
     setEditingId(null);
     setCrudError(null);
@@ -447,6 +470,11 @@ export default function App() {
       unidade: material.unidade || "",
       pegada_carbono: material.pegada_carbono?.toString() || "",
       custo_unitario: material.custo_unitario?.toString() || "",
+      consumo_agua: material.consumo_agua?.toString() || "",
+      potencial_reciclagem: material.potencial_reciclagem?.toString() || "",
+      vida_util: material.vida_util?.toString() || "",
+      fonte_dados: material.fonte_dados || "",
+      data_referencia: material.data_referencia || "",
     });
     setEditingId(material.id);
     setCrudError(null);
@@ -466,6 +494,13 @@ export default function App() {
       return;
     }
 
+    const optionalNumbers = [materialForm.custo_unitario, materialForm.consumo_agua, materialForm.potencial_reciclagem, materialForm.vida_util];
+    if (Number(materialForm.pegada_carbono) < 0 || optionalNumbers.some((value) => value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0)) ||
+        (materialForm.potencial_reciclagem !== "" && Number(materialForm.potencial_reciclagem) > 100)) {
+      setCrudError("Informe valores não negativos e potencial de reciclagem entre 0 e 100%.");
+      return;
+    }
+
     const payload = {
       id: materialForm.id,
       nome: materialForm.nome,
@@ -475,6 +510,11 @@ export default function App() {
       custo_unitario: materialForm.custo_unitario
         ? Number(materialForm.custo_unitario)
         : null,
+      consumo_agua: materialForm.consumo_agua === "" ? null : Number(materialForm.consumo_agua),
+      potencial_reciclagem: materialForm.potencial_reciclagem === "" ? null : Number(materialForm.potencial_reciclagem),
+      vida_util: materialForm.vida_util === "" ? null : Number(materialForm.vida_util),
+      fonte_dados: materialForm.fonte_dados.trim() || null,
+      data_referencia: materialForm.data_referencia || null,
       user_id: user?.id,
       is_admin: Boolean(user?.is_admin),
     };
@@ -1383,6 +1423,7 @@ export default function App() {
               </AppSection>
             </div>
           </div>
+          <Ods12Panel apiUrl={apiUrl} userId={user.id} token={user.token} materials={materials} items={items} />
         </div>
       )}
 
@@ -1614,6 +1655,31 @@ export default function App() {
                   placeholder="opcional"
                   min={0}
                 />
+              </div>
+              <div className="col-12 col-md-4">
+                <label className="form-label">Consumo de água (L/unidade)</label>
+                <input type="number" min={0} step="any" className="form-control" value={materialForm.consumo_agua}
+                  onChange={(e) => setMaterialForm((state) => ({ ...state, consumo_agua: e.target.value }))} />
+              </div>
+              <div className="col-12 col-md-4">
+                <label className="form-label">Potencial de reciclagem (%)</label>
+                <input type="number" min={0} max={100} step="any" className="form-control" value={materialForm.potencial_reciclagem}
+                  onChange={(e) => setMaterialForm((state) => ({ ...state, potencial_reciclagem: e.target.value }))} />
+              </div>
+              <div className="col-12 col-md-4">
+                <label className="form-label">Vida útil (anos)</label>
+                <input type="number" min={0} step="any" className="form-control" value={materialForm.vida_util}
+                  onChange={(e) => setMaterialForm((state) => ({ ...state, vida_util: e.target.value }))} />
+              </div>
+              <div className="col-12 col-md-6">
+                <label className="form-label">Fonte dos fatores</label>
+                <input className="form-control" value={materialForm.fonte_dados} placeholder="Estudo, fornecedor ou medição"
+                  onChange={(e) => setMaterialForm((state) => ({ ...state, fonte_dados: e.target.value }))} />
+              </div>
+              <div className="col-12 col-md-6">
+                <label className="form-label">Data de referência</label>
+                <input type="date" className="form-control" value={materialForm.data_referencia}
+                  onChange={(e) => setMaterialForm((state) => ({ ...state, data_referencia: e.target.value }))} />
               </div>
             </div>
 

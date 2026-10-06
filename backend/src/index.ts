@@ -6,6 +6,8 @@ import { query } from './db'
 import materialsRouter from './routes/materials'
 import projectsRouter from './routes/projects'
 import authRouter from './routes/auth'
+import ods12Router from './routes/ods12'
+import { runMigrations } from './migrate'
 
 const app = express()
 
@@ -20,6 +22,7 @@ app.use(express.json())
 app.use('/api', materialsRouter)
 app.use('/api', projectsRouter)
 app.use('/api', authRouter)
+app.use('/api', ods12Router)
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
@@ -49,8 +52,11 @@ async function ensureAdminUser() {
   }
 }
 
-ensureAdminUser().finally(() => {
+runMigrations().then(ensureAdminUser).then(() => {
   app.listen(PORT, () => {
     console.log(`Backend listening on http://localhost:${PORT}`)
   })
+}).catch((error) => {
+  console.error('Failed to start backend', error)
+  process.exitCode = 1
 })

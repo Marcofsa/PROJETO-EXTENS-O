@@ -22,6 +22,9 @@ O projeto é dividido em:
   - itens com e sem custo cadastrado
 - Visualização com gráficos no dashboard
 - Exportação do resultado para Excel
+- Comparação de versões da mesma unidade funcional para o ODS 12
+- Estimativa de compra, sobra, reuso, reciclagem e descarte por material
+- Indicadores de água, potencial de reciclagem, vida útil e origem dos fatores
 
 ## Stack
 
@@ -108,6 +111,7 @@ npm run build
 
 - Banco padrão: `backend/db/pe_db.sqlite`
 - Você pode sobrescrever com a variável `SQLITE_FILE`
+- O backend aplica as migrações pendentes antes de iniciar, inclusive a tabela de versões salvas.
 
 Exemplo:
 
@@ -116,12 +120,22 @@ $env:SQLITE_FILE="C:\caminho\outro.sqlite"
 npm run db:migrate
 ```
 
+## Comparação ODS 12
+
+1. Cadastre fatores de carbono, custo, água, potencial de reciclagem, vida útil, fonte e data de referência no material. Campos desconhecidos podem ficar vazios.
+2. Monte a composição com a quantidade útil de cada item.
+3. No painel ODS 12, informe a unidade funcional (por exemplo, `1 m² de parede`), as taxas de perda e a destinação estimada da sobra; salve a versão base.
+4. Ajuste a composição e salve uma alternativa com a mesma unidade funcional. Selecione as duas versões para comparar.
+
+A compra estimada é `quantidade útil / (1 - perda/100)`. A sobra é a compra menos a quantidade útil. Reuso, reciclagem e descarte dividem essa sobra; não geram créditos ambientais automáticos. Carbono, custo e água usam a compra estimada multiplicada pelo fator por unidade. Os resultados são fotografias dos fatores no momento do salvamento. Uma comparação fica incompleta quando faltar o fator correspondente em qualquer item.
+
 ## Rotas principais da API
 
 ### Autenticação
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
+- `POST /api/auth/logout`
 
 ### Materiais
 
@@ -182,6 +196,14 @@ Rotas já existentes no backend:
 Observação:
 essas rotas existem na API, mas o fluxo principal do frontend ainda trabalha com a composição do projeto em memória e cálculo sob demanda.
 
+### ODS 12
+
+- `GET /api/ods12/versions`
+- `POST /api/ods12/versions`
+- `DELETE /api/ods12/versions/:id`
+
+Essas rotas usam o token retornado pelo cadastro ou login no cabeçalho `Authorization: Bearer <token>`.
+
 ## Permissões atuais
 
 - Usuário comum vê apenas materiais vinculados ao próprio `user_id`
@@ -189,7 +211,7 @@ essas rotas existem na API, mas o fluxo principal do frontend ainda trabalha com
 
 ## Observações importantes
 
-- O projeto ainda não usa JWT nem sessão persistente
+- O login não é restaurado ao recarregar a página; as versões ODS 12 usam tokens de sessão com validade de um dia
 - O frontend ainda não persiste o projeto montado na interface principal
 - Existe um usuário admin inicial garantido no backend para facilitar desenvolvimento local
 - O cálculo de custo depende de `custo_unitario` preenchido no material
@@ -201,7 +223,7 @@ essas rotas existem na API, mas o fluxo principal do frontend ainda trabalha com
 ## Próximos passos recomendados
 
 - Persistir projetos completos no frontend
-- Migrar autenticação para token ou sessão
+- Aplicar a autenticação por sessão às demais rotas da API
 - Salvar histórico de cálculos por projeto
 - Criar comparação entre versões de projeto
 - Levar permissões para middleware centralizado no backend

@@ -24,8 +24,7 @@ async function runMigration(name: string, sql: string) {
   console.log(`Applied: ${name}`)
 }
 
-async function main() {
-  try {
+export async function runMigrations() {
     await ensureMigrationsTable()
     const migrationsDir = path.resolve(__dirname, '..', 'db', 'migrations')
     const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()
@@ -41,11 +40,11 @@ async function main() {
     }
 
     console.log('Migrations complete')
-    process.exit(0)
-  } catch (err) {
-    console.error('Migration failed', err)
-    process.exit(1)
-  }
 }
 
-main()
+if (require.main === module) {
+  runMigrations().catch((err) => {
+    console.error('Migration failed', err)
+    process.exitCode = 1
+  })
+}

@@ -76,6 +76,8 @@ Campos usados no fluxo principal:
 - `unidade`
 - `pegada_carbono`
 - `custo_unitario`
+- `consumo_agua`, `potencial_reciclagem`, `vida_util`
+- `fonte_dados`, `data_referencia`
 
 Regras de permissão atuais:
 
@@ -167,6 +169,10 @@ Conteúdo exportado:
 
 Isso permite levar a análise para apresentação, auditoria ou refinamento externo.
 
+### Comparação ODS 12
+
+No painel ODS 12, informe a unidade funcional, as taxas de perda, reuso e reciclagem de cada item e salve uma versão. Faça o mesmo para uma alternativa que cumpra a mesma função. A comparação mostra diferenças de compra por material, carbono, custo e água, além da destinação estimada das sobras. Os detalhes de cada versão mostram fatores, unidades, fonte e data cadastrados. Indicadores com fatores ausentes aparecem como incompletos.
+
 ### 7. Tema e status de rede
 
 Recursos auxiliares da interface:
@@ -243,7 +249,7 @@ Ação recomendada:
 ## Limitações conhecidas
 
 - a composição principal do projeto ainda não é persistida automaticamente na interface
-- a autenticação atual não usa sessão persistente nem JWT
+- o login não é restaurado ao recarregar a página; as versões ODS 12 usam token de sessão
 - alterações no catálogo são imediatas e não possuem versionamento
 - o cálculo financeiro depende da existência de `custo_unitario`
 - as rotas de projetos existem no backend, mas ainda não dirigem o fluxo principal do frontend
