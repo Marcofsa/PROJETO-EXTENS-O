@@ -220,12 +220,14 @@ function AppIcon({
 }
 
 function AppSection({
+  id,
   eyebrow,
   title,
   description,
   actions,
   children,
 }: {
+  id?: string;
   eyebrow: string;
   title: string;
   description: string;
@@ -233,7 +235,7 @@ function AppSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="surface-panel">
+    <section className="surface-panel" id={id}>
       <div className="section-head">
         <div>
           <span className="section-eyebrow">{eyebrow}</span>
@@ -806,37 +808,37 @@ export default function App() {
         <div className="auth-layout">
           <section className="auth-brand-panel">
             <div>
-              <span className="hero-chip">Plataforma de impacto</span>
-              <h1>Carbono com leitura clara para projeto e catalogo.</h1>
+              <div className="brand-lockup brand-lockup--light"><span className="brand-symbol">C<span>·</span></span><span>calc<span className="brand-name-accent">carbo</span></span></div>
+              <span className="hero-chip">Inteligência para construir melhor</span>
+              <h1>O impacto de cada escolha, em números claros.</h1>
               <p className="mb-0">
-                Centralize materiais, monte composicoes e acompanhe a pegada de
-                carbono com uma interface mais limpa e pronta para uso diario.
+                Organize seus materiais, monte uma composição e descubra a pegada de carbono e o custo do projeto.
               </p>
             </div>
 
             <div className="hero-metrics">
               <div className="hero-note">
-                <span>Catalogo</span>
-                <strong>Cadastre materiais e padronize coeficientes.</strong>
+                <span>01 / Materiais</span>
+                <strong>Crie um catálogo com os fatores que importam.</strong>
               </div>
               <div className="hero-note">
-                <span>Projeto</span>
-                <strong>Adicione itens e compare impacto por material.</strong>
+                <span>02 / Composição</span>
+                <strong>Reúna os itens e quantidades do projeto.</strong>
               </div>
               <div className="hero-note">
-                <span>Relatorio</span>
-                <strong>Exporte planilhas e acompanhe os maiores emissores.</strong>
+                <span>03 / Resultado</span>
+                <strong>Encontre os maiores impactos e exporte os dados.</strong>
               </div>
             </div>
 
             <div className="hero-note-grid">
               <div className="hero-note">
-                <span>Operacao</span>
+                <span>Conexão</span>
                 <strong>{isOnline ? "Sistema online" : "Sistema offline"}</strong>
               </div>
               <div className="hero-note">
-                <span>Uso</span>
-                <strong>Login rapido para equipes e projetos recorrentes.</strong>
+                <span>ODS 12</span>
+                <strong>Compare versões e avalie consumo responsável.</strong>
               </div>
             </div>
           </section>
@@ -846,14 +848,14 @@ export default function App() {
               <span className="panel-pill">
                 {authMode === "login" ? "Acesso seguro" : "Criar conta"}
               </span>
-              <h2>{authMode === "login" ? "Entrar" : "Cadastro"}</h2>
+              <h2>{authMode === "login" ? "Bem-vindo de volta" : "Comece por aqui"}</h2>
               <p className="mb-0">
-                Use seu email e senha para acessar os materiais e os calculos.
+                {authMode === "login" ? "Entre para continuar seus projetos e cálculos." : "Crie sua conta para organizar materiais e calcular impactos."}
               </p>
 
               <form onSubmit={handleAuthSubmit} className="auth-form">
                 <div className="field-stack">
-                  <label className="form-label">Email</label>
+                  <label className="form-label">E-mail</label>
                   <input
                     type="email"
                     className="form-control"
@@ -870,7 +872,7 @@ export default function App() {
                     className="form-control"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="minimo 6 caracteres"
+                    placeholder="Mínimo de 6 caracteres"
                     required
                   />
                 </div>
@@ -911,8 +913,8 @@ export default function App() {
                     name={authMode === "login" ? "register" : "login"}
                   />
                 {authMode === "login"
-                  ? "Ainda nao tem conta? Cadastre-se"
-                  : "Ja tem conta? Entrar"}
+                  ? "Ainda não tem conta? Cadastre-se"
+                  : "Já tem conta? Entrar"}
                 </span>
               </button>
             </section>
@@ -920,13 +922,22 @@ export default function App() {
         </div>
       ) : (
         <div className="dashboard-shell">
-          <section className="hero-banner">
+          <header className="site-header">
+            <a className="brand-lockup" href="#inicio" aria-label="CalcCarbo, início"><span className="brand-symbol">C<span>·</span></span><span>calc<span className="brand-name-accent">carbo</span></span></a>
+            <nav className="site-nav" aria-label="Navegação principal">
+              <a href="#composicao">Composição</a>
+              <a href="#resultados">Resultados</a>
+              <a href="#materiais">Materiais</a>
+              <a href="#ods-title">ODS 12</a>
+            </nav>
+            <div className="header-account"><span className={`header-status ${isOnline ? "is-online" : "is-offline"}`} title={isOnline ? "Online" : "Offline"} /><span>{user.email}</span></div>
+          </header>
+          <section className="hero-banner" id="inicio">
             <div className="hero-banner__content">
-              <span className="hero-chip">Painel do projeto</span>
-              <h1>Calculadora de carbono para materiais de construcao.</h1>
+              <span className="hero-chip">Painel de impacto ambiental</span>
+              <h1>Projete com dados.<br /><em>Construa com consciência.</em></h1>
               <p className="mb-0">
-                Combine catalogo, composicao do projeto e leitura visual do
-                impacto em uma unica tela.
+                Da escolha dos materiais ao resultado final: veja carbono, custo e oportunidades de melhoria em um só lugar.
               </p>
 
               <div className="hero-badges mt-4 justify-content-start">
@@ -947,7 +958,7 @@ export default function App() {
 
             <div className="hero-banner__aside">
               <div className="user-badge">
-                <span>Usuario conectado</span>
+                <span>Sua área de trabalho</span>
                 <strong>{user.email}</strong>
               </div>
               <div className="action-row">
@@ -1000,9 +1011,10 @@ export default function App() {
           <div className="dashboard-grid">
             <div className="dashboard-grid__main">
               <AppSection
+                id="resultados"
                 eyebrow="Resultado"
                 title="Resumo do impacto"
-                description="Veja a consolidacao do calculo, o ranking dos emissores e a tabela detalhada."
+                description="Veja o resumo do cálculo, os maiores emissores e os detalhes por material."
                 actions={
                   <button
                     className="btn btn-outline-dark btn-sm"
@@ -1018,10 +1030,10 @@ export default function App() {
               >
                 {!result ? (
                   <div className="empty-state">
-                    <strong>Nenhum calculo realizado.</strong>
+                    <strong>Nenhum cálculo realizado.</strong>
                     <p className="mb-0">
-                      Monte seu projeto e execute o calculo para liberar os
-                      graficos e a exportacao.
+                      Monte seu projeto e calcule o impacto para visualizar os
+                      gráficos e exportar os dados.
                     </p>
                   </div>
                 ) : result.error ? (
@@ -1052,7 +1064,7 @@ export default function App() {
                         className="alert alert-warning app-alert mb-3"
                         role="alert"
                       >
-                        {displayUnpricedItems} item(ns) estao sem custo unitario
+                        {displayUnpricedItems} item(ns) estão sem custo unitário
                         cadastrado. O comparativo de custo considera apenas os
                         itens com preco preenchido.
                       </div>
@@ -1211,7 +1223,7 @@ export default function App() {
                               <td className="text-end" data-label="Custo total">
                                 {item.custoTotal != null
                                   ? currencyFmt.format(item.custoTotal)
-                                  : "Nao informado"}
+                                  : "Não informado"}
                               </td>
                               <td className="text-end" data-label="Impacto/R$">
                                 {item.impactoPorReal != null
@@ -1228,9 +1240,10 @@ export default function App() {
               </AppSection>
 
               <AppSection
-                eyebrow="Catalogo"
+                id="materiais"
+                eyebrow="Catálogo"
                 title="Materiais cadastrados"
-                description="Gerencie o acervo de materiais e mantenha o catalogo pronto para novos projetos."
+                description="Mantenha os fatores dos materiais organizados para novos projetos."
                 actions={
                   <div className="action-row">
                     <button
@@ -1248,7 +1261,7 @@ export default function App() {
                     >
                       <span className="btn-label">
                         <AppIcon name="catalog" />
-                        Abrir catalogo
+                        Abrir catálogo
                       </span>
                     </button>
                   </div>
@@ -1273,7 +1286,7 @@ export default function App() {
                   <div className="empty-state empty-state--soft">
                     <strong>Nenhum material cadastrado.</strong>
                     <p className="mb-0">
-                      Adicione materiais para liberar o fluxo de calculo do
+                      Adicione materiais para liberar o cálculo do
                       projeto.
                     </p>
                   </div>
@@ -1298,9 +1311,10 @@ export default function App() {
 
             <div className="dashboard-grid__side">
               <AppSection
+                id="composicao"
                 eyebrow="Projeto"
-                title="Composicao atual"
-                description="Adicione itens, acompanhe o volume total e rode o calculo quando estiver pronto."
+                title="Composição atual"
+                description="Adicione materiais e quantidades para calcular o impacto do projeto."
                 actions={
                   <button
                     className="btn btn-primary btn-sm"
@@ -1330,9 +1344,9 @@ export default function App() {
 
                 {items.length === 0 ? (
                   <div className="empty-state">
-                    <strong>Seu projeto ainda esta vazio.</strong>
+                    <strong>Seu projeto ainda está vazio.</strong>
                     <p className="mb-0">
-                      Adicione um item para iniciar a composicao do calculo.
+                      Adicione um item para começar a composição.
                     </p>
                   </div>
                 ) : (
@@ -1398,17 +1412,17 @@ export default function App() {
               </AppSection>
 
               <AppSection
-                eyebrow="Visao rapida"
+                eyebrow="Visão rápida"
                 title="Panorama"
                 description="Indicadores compactos para acompanhar o que esta mais pesado no projeto."
               >
                 <div className="mini-overview">
                   <div className="mini-overview__row">
-                    <span>Ultimo calculo</span>
+                    <span>Último cálculo</span>
                     <strong>
                       {result?.calculatedAt
                         ? new Date(result.calculatedAt).toLocaleString("pt-BR")
-                        : "Nao realizado"}
+                        : "Não realizado"}
                     </strong>
                   </div>
                   <div className="mini-overview__row">
@@ -1416,7 +1430,7 @@ export default function App() {
                     <strong>{topBreakdown[0]?.nome || "Sem dados"}</strong>
                   </div>
                   <div className="mini-overview__row">
-                    <span>Busca no catalogo</span>
+                    <span>Busca no catálogo</span>
                     <strong>{materialSearch || "Sem busca"}</strong>
                   </div>
                 </div>
@@ -1432,13 +1446,13 @@ export default function App() {
           className="modal-overlay"
           role="dialog"
           aria-modal="true"
-          aria-label="Catalogo de materiais"
+          aria-label="Catálogo de materiais"
           onClick={() => setCatalogOpen(false)}
         >
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
               <div>
-                <h2 className="h5 mb-1">Catalogo de Materiais</h2>
+                <h2 className="h5 mb-1">Catálogo de materiais</h2>
                 <div className="text-muted">
                   Consulte, edite ou remova materiais cadastrados.
                 </div>
@@ -1487,7 +1501,7 @@ export default function App() {
                     <th>Categoria</th>
                     <th className="text-end">Pegada</th>
                     <th className="text-end">Unidade</th>
-                    <th className="text-end">Acoes</th>
+                    <th className="text-end">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1510,7 +1524,7 @@ export default function App() {
                       <td className="text-end" data-label="Unidade">
                         {material.unidade}
                       </td>
-                      <td className="text-end" data-label="Acoes">
+                      <td className="text-end" data-label="Ações">
                         <div className="btn-group btn-group-sm" role="group">
                           <button
                             className="btn btn-outline-primary"
@@ -1557,7 +1571,7 @@ export default function App() {
               <div>
                 <h2 className="h5 mb-1">Gerenciar Materiais</h2>
                 <div className="text-muted">
-                  Cadastre o coeficiente de carbono para usar nos calculos.
+                  Cadastre o coeficiente de carbono para usar nos cálculos.
                 </div>
               </div>
               <button
@@ -1573,7 +1587,7 @@ export default function App() {
 
             <div className="row g-3">
               <div className="col-12 col-md-4">
-                <label className="form-label">ID (Nome unico)</label>
+                <label className="form-label">ID (nome único)</label>
                 <input
                   className="form-control"
                   value={materialForm.id}
@@ -1641,7 +1655,7 @@ export default function App() {
                 />
               </div>
               <div className="col-12 col-md-4">
-                <label className="form-label">Custo unitario</label>
+                <label className="form-label">Custo unitário</label>
                 <input
                   type="number"
                   className="form-control"
