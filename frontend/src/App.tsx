@@ -262,7 +262,7 @@ export default function App() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview") ? { id: 1, email: "projeto@exemplo.com", token: "preview" } : null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState<string>("");
   const [authPassword, setAuthPassword] = useState<string>("");
@@ -855,9 +855,11 @@ export default function App() {
 
               <form onSubmit={handleAuthSubmit} className="auth-form">
                 <div className="field-stack">
-                  <label className="form-label">E-mail</label>
+                  <label className="form-label" htmlFor="auth-email">E-mail</label>
                   <input
+                    id="auth-email"
                     type="email"
+                    autoComplete="email"
                     className="form-control"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
@@ -866,9 +868,11 @@ export default function App() {
                   />
                 </div>
                 <div className="field-stack">
-                  <label className="form-label">Senha</label>
+                  <label className="form-label" htmlFor="auth-password">Senha</label>
                   <input
+                    id="auth-password"
                     type="password"
+                    autoComplete={authMode === "login" ? "current-password" : "new-password"}
                     className="form-control"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
@@ -925,19 +929,19 @@ export default function App() {
           <header className="site-header">
             <a className="brand-lockup" href="#inicio" aria-label="CalcCarbo, início"><span className="brand-symbol">C<span>·</span></span><span>calc<span className="brand-name-accent">carbo</span></span></a>
             <nav className="site-nav" aria-label="Navegação principal">
+              <a href="#materiais">Materiais</a>
               <a href="#composicao">Composição</a>
               <a href="#resultados">Resultados</a>
-              <a href="#materiais">Materiais</a>
               <a href="#ods-title">ODS 12</a>
             </nav>
             <div className="header-account"><span className={`header-status ${isOnline ? "is-online" : "is-offline"}`} title={isOnline ? "Online" : "Offline"} /><span>{user.email}</span></div>
           </header>
           <section className="hero-banner" id="inicio">
             <div className="hero-banner__content">
-              <span className="hero-chip">Painel de impacto ambiental</span>
-              <h1>Projete com dados.<br /><em>Construa com consciência.</em></h1>
+              <span className="hero-chip">Sua área de trabalho</span>
+              <h1>Entenda o impacto<br /><em>do seu projeto.</em></h1>
               <p className="mb-0">
-                Da escolha dos materiais ao resultado final: veja carbono, custo e oportunidades de melhoria em um só lugar.
+                Organize os materiais, monte a composição e veja o custo e a pegada de carbono em poucos passos.
               </p>
 
               <div className="hero-badges mt-4 justify-content-start">
@@ -947,28 +951,22 @@ export default function App() {
                   <span className="connection-dot" />
                   {isOnline ? "Online" : "Offline"}
                 </span>
-                <span className="badge rounded-pill text-bg-light">
-                  {totalMaterials} materiais
-                </span>
-                <span className="badge rounded-pill text-bg-light">
-                  {items.length} itens no projeto
-                </span>
               </div>
             </div>
 
             <div className="hero-banner__aside">
               <div className="user-badge">
-                <span>Sua área de trabalho</span>
+                <span>Conectado como</span>
                 <strong>{user.email}</strong>
               </div>
               <div className="action-row">
                 <button
                   className="btn btn-light"
-                  onClick={() => setAddItemModalOpen(true)}
+                  onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
                 >
                   <span className="btn-label">
                     <AppIcon name="add" />
-                    Novo item
+                    {totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
                   </span>
                 </button>
                 <button
@@ -982,6 +980,27 @@ export default function App() {
                 </button>
               </div>
             </div>
+          </section>
+          <section className="workflow" aria-label="Etapas do projeto">
+            <div className="workflow__heading">
+              <span>Por onde começar</span>
+              <strong>Do material ao resultado</strong>
+            </div>
+            <a className={`workflow__step ${totalMaterials > 0 ? "is-done" : "is-current"}`} href="#materiais">
+              <span className="workflow__number">01</span>
+              <span><strong>Cadastre materiais</strong><small>Informe os fatores de cada material</small></span>
+              <span className="workflow__arrow" aria-hidden="true">↗</span>
+            </a>
+            <a className={`workflow__step ${items.length > 0 ? "is-done" : totalMaterials > 0 ? "is-current" : ""}`} href="#composicao">
+              <span className="workflow__number">02</span>
+              <span><strong>Monte o projeto</strong><small>Adicione itens e quantidades</small></span>
+              <span className="workflow__arrow" aria-hidden="true">↗</span>
+            </a>
+            <a className={`workflow__step ${result && !result.error ? "is-done" : items.length > 0 ? "is-current" : ""}`} href="#resultados">
+              <span className="workflow__number">03</span>
+              <span><strong>Veja o impacto</strong><small>Compare carbono e custo</small></span>
+              <span className="workflow__arrow" aria-hidden="true">↗</span>
+            </a>
           </section>
 
           <div className="dashboard-metrics">
@@ -1003,8 +1022,9 @@ export default function App() {
           </div>
 
           {error && (
-            <div className="alert alert-danger app-alert mb-0" role="alert">
-              {error}
+            <div className="alert alert-danger app-alert mb-0 load-error" role="alert">
+              <span>{error} Verifique a conexão e tente novamente.</span>
+              <button className="btn btn-outline-danger btn-sm" onClick={loadMaterials}>Tentar novamente</button>
             </div>
           )}
 
@@ -1030,11 +1050,11 @@ export default function App() {
               >
                 {!result ? (
                   <div className="empty-state">
-                    <strong>Nenhum cálculo realizado.</strong>
+                    <strong>O resultado aparecerá aqui.</strong>
                     <p className="mb-0">
-                      Monte seu projeto e calcule o impacto para visualizar os
-                      gráficos e exportar os dados.
+                      {items.length === 0 ? "Adicione materiais ao projeto para começar." : "Seu projeto está pronto. Calcule o impacto para ver os gráficos e exportar os dados."}
                     </p>
+                    <a className="btn btn-outline-primary btn-sm" href="#composicao">Ir para composição</a>
                   </div>
                 ) : result.error ? (
                   <div className="alert alert-danger app-alert mb-0" role="alert">
@@ -1286,9 +1306,9 @@ export default function App() {
                   <div className="empty-state empty-state--soft">
                     <strong>Nenhum material cadastrado.</strong>
                     <p className="mb-0">
-                      Adicione materiais para liberar o cálculo do
-                      projeto.
+                      Cadastre o primeiro material para começar seu projeto.
                     </p>
+                    <button className="btn btn-primary btn-sm" onClick={() => setMaterialsModalOpen(true)}>Cadastrar material</button>
                   </div>
                 ) : (
                   <div className="catalog-preview">
@@ -1318,11 +1338,11 @@ export default function App() {
                 actions={
                   <button
                     className="btn btn-primary btn-sm"
-                    onClick={() => setAddItemModalOpen(true)}
+                    onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
                   >
                     <span className="btn-label">
                       <AppIcon name="project" />
-                      Adicionar item
+                      {totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
                     </span>
                   </button>
                 }
@@ -1346,8 +1366,11 @@ export default function App() {
                   <div className="empty-state">
                     <strong>Seu projeto ainda está vazio.</strong>
                     <p className="mb-0">
-                      Adicione um item para começar a composição.
+                      {totalMaterials === 0 ? "Cadastre um material e depois adicione ao projeto." : "Escolha um material e informe a quantidade usada."}
                     </p>
+                    <button className="btn btn-primary btn-sm" onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}>
+                      {totalMaterials === 0 ? "Cadastrar material" : "Adicionar primeiro item"}
+                    </button>
                   </div>
                 ) : (
                   <div className="item-stack">
