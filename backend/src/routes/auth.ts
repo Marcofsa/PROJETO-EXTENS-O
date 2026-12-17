@@ -68,16 +68,21 @@ router.post('/auth/login', async (req, res) => {
     }
 })
 
-router.post('/auth/logout', async (req, res) => {
+router.get('/auth/me', async (req, res) => {
     const token = req.header('Authorization')?.replace(/^Bearer /, '')
-    if (!token || !/^[a-f0-9]{64}$/.test(token)) return res.status(204).send()
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return res.status(401).json({ error: 'invalid_session' })
     try {
         const hash = createHash('sha256').update(token).digest('hex')
-        await query('DELETE FROM auth_sessions WHERE token_hash = ?', [hash])
-        res.status(204).send()
+        const session = await query(
+            "SELECT users.id, users.email, users.is_admin FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id WHERE token_hash = ? AND expires_at > datetime('now')",
+            [hash],
+        )
+        if (session.rowCount === 0) return res.status(401).json({ error: 'invalid_session' })
+        const user = session.rows[0]
+        return res.json({ id: user.id, email: user.email, is_admin: Boolean(user.is_admin) })
     } catch (err) {
         console.error(err)
-        res.status(500).json({ error: 'logout_error' })
+        return res.status(500).json({ error: 'session_error' })
     }
 })
 

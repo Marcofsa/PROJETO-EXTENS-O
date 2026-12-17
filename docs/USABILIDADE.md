@@ -109,8 +109,9 @@ Recursos disponíveis:
 
 Comportamento atual:
 
-- os itens da composição principal ainda ficam em memória no frontend
-- ao sair da sessão, a composição atual não é preservada nessa tela
+- os itens e o nome da composição são salvos automaticamente neste navegador, separados por usuário
+- ao entrar novamente no mesmo navegador, o rascunho é restaurado
+- ao recarregar a página na mesma aba, a sessão é validada pela API e restaurada se ainda estiver ativa
 
 ### 4. Cálculo de impacto e custo
 
@@ -248,8 +249,8 @@ Ação recomendada:
 
 ## Limitações conhecidas
 
-- a composição principal do projeto ainda não é persistida automaticamente na interface
-- o login não é restaurado ao recarregar a página; as versões ODS 12 usam token de sessão
+- o rascunho da composição é local ao navegador e não é sincronizado entre dispositivos
+- a sessão restaurada depende de um token válido no backend e do armazenamento da aba
 - alterações no catálogo são imediatas e não possuem versionamento
 - o cálculo financeiro depende da existência de `custo_unitario`
 - as rotas de projetos existem no backend, mas ainda não dirigem o fluxo principal do frontend

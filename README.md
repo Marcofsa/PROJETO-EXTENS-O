@@ -17,6 +17,8 @@ O projeto é dividido em:
 - Edição e exclusão de materiais
 - Cadastro de `custo_unitario` por material
 - Montagem de projeto por itens no frontend
+- Rascunho do projeto salvo automaticamente por usuário no navegador
+- Sessão restaurada ao recarregar a página na mesma aba, com validação pela API
 - Cálculo de:
   - pegada total de carbono
   - custo total estimado
@@ -137,6 +139,7 @@ A compra estimada é `quantidade útil / (1 - perda/100)`. A sobra é a compra m
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
+- `GET /api/auth/me`
 - `POST /api/auth/logout`
 
 ### Materiais
@@ -213,8 +216,8 @@ Essas rotas usam o token retornado pelo cadastro ou login no cabeçalho `Authori
 
 ## Observações importantes
 
-- O login não é restaurado ao recarregar a página; as versões ODS 12 usam tokens de sessão com validade de um dia
-- O frontend ainda não persiste o projeto montado na interface principal
+- O token de sessão fica no armazenamento da aba e é validado ao recarregar a página; a sessão no backend dura até um dia
+- O rascunho da composição fica salvo neste navegador por usuário. Ainda não há sincronização de projetos entre dispositivos
 - Existe um usuário admin inicial garantido no backend para facilitar desenvolvimento local
 - O cálculo de custo depende de `custo_unitario` preenchido no material
 
@@ -224,7 +227,7 @@ Essas rotas usam o token retornado pelo cadastro ou login no cabeçalho `Authori
 
 ## Próximos passos recomendados
 
-- Persistir projetos completos no frontend
+- Sincronizar projetos completos com a API para acesso entre dispositivos
 - Aplicar a autenticação por sessão às demais rotas da API
 - Salvar histórico de cálculos por projeto
 - Criar comparação entre versões de projeto

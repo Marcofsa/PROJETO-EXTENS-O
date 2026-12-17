@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Ods12Panel from "./Ods12Panel";
-import * as XLSX from "xlsx";
+import { loadProjectDraft, saveProjectDraft, type ProjectItem } from "./projectDraft";
+import { clearSessionToken, readSessionToken, saveSessionToken } from "./session";
 import { Bar, Doughnut } from "react-chartjs-2";
 import {
   ArcElement,
@@ -40,11 +41,6 @@ type User = {
   email: string;
   is_admin?: boolean;
   token: string;
-};
-
-type ProjectItem = {
-  materialId: string;
-  quantidade: number;
 };
 
 type ResultState = {
@@ -252,9 +248,14 @@ function AppSection({
 export default function App() {
   const apiBase = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
   const apiUrl = (path: string) => `${apiBase}${path}`;
+  const isDevPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    const stored = window.localStorage.getItem("theme");
-    if (stored === "dark" || stored === "light") return stored;
+    try {
+      const stored = window.localStorage.getItem("theme");
+      if (stored === "dark" || stored === "light") return stored;
+    } catch {
+      // Browser storage may be disabled.
+    }
     return window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "dark"
       : "light";
@@ -262,7 +263,8 @@ export default function App() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview") ? { id: 1, email: "projeto@exemplo.com", token: "preview" } : null);
+  const [user, setUser] = useState<User | null>(isDevPreview ? { id: 1, email: "projeto@exemplo.com", token: "preview" } : null);
+  const [authRestoring, setAuthRestoring] = useState(() => !isDevPreview && Boolean(readSessionToken()));
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState<string>("");
   const [authPassword, setAuthPassword] = useState<string>("");
@@ -272,9 +274,16 @@ export default function App() {
   const [crudError, setCrudError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [items, setItems] = useState<ProjectItem[]>([]);
+  const [projectName, setProjectName] = useState("Meu projeto");
+  const [draftOwnerId, setDraftOwnerId] = useState<number | null>(null);
+  const [draftSaved, setDraftSaved] = useState(true);
+  const [calculating, setCalculating] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string>("");
   const [qty, setQty] = useState<number>(0);
   const [result, setResult] = useState<ResultState>(null);
+  const calculationVersion = useRef(0);
   const [search, setSearch] = useState<string>("");
   const [categoria, setCategoria] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -320,12 +329,69 @@ export default function App() {
   }
 
   useEffect(() => {
+    const token = readSessionToken();
+    if (!token || isDevPreview) {
+      setAuthRestoring(false);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    fetch(apiUrl("/api/auth/me"), { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) {
+          clearSessionToken();
+          throw new Error("expired");
+        }
+        if (!response.ok) throw new Error("network");
+        const data = await response.json();
+        if (active) setUser({ ...data, token });
+      })
+      .catch((restoreError) => {
+        if (active && restoreError?.message !== "expired") {
+          setAuthError("Não foi possível restaurar sua sessão. Verifique a conexão e entre novamente.");
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        if (active) setAuthRestoring(false);
+      });
+    return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
+  }, []);
+
+  useEffect(() => {
     if (user) loadMaterials();
   }, [user]);
 
   useEffect(() => {
+    if (!user) {
+      setDraftOwnerId(null);
+      return;
+    }
+    const draft = loadProjectDraft(user.id);
+    setProjectName(draft.name);
+    setItems(draft.items);
+    setDraftOwnerId(user.id);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (user && draftOwnerId === user.id) {
+      setDraftSaved(saveProjectDraft(user.id, { name: projectName, items }));
+    }
+  }, [user?.id, draftOwnerId, projectName, items]);
+
+  useEffect(() => {
+    calculationVersion.current += 1;
+    setResult(null);
+  }, [items, materials]);
+
+  useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    window.localStorage.setItem("theme", theme);
+    try {
+      window.localStorage.setItem("theme", theme);
+    } catch {
+      // The selected theme still works for this visit.
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -379,6 +445,7 @@ export default function App() {
 
       const data = await response.json();
       setUser(data);
+      if (typeof data.token === "string") saveSessionToken(data.token);
       setAuthEmail("");
       setAuthPassword("");
     } catch (submitError: any) {
@@ -393,6 +460,7 @@ export default function App() {
   }
 
   function handleLogout() {
+    clearSessionToken();
     if (user?.token) {
       void fetch(apiUrl("/api/auth/logout"), {
         method: "POST",
@@ -405,7 +473,7 @@ export default function App() {
   }
 
   function addItem() {
-    if (!selected || !qty || qty <= 0) {
+    if (!selected || !Number.isFinite(qty) || qty <= 0 || !materials.some((material) => material.id === selected)) {
       setFormError("Selecione um material e informe uma quantidade válida.");
       return false;
     }
@@ -419,6 +487,9 @@ export default function App() {
   }
 
   async function calculate() {
+    if (calculating || items.length === 0 || items.some((item) => !materials.some((material) => material.id === item.materialId))) return;
+    const version = calculationVersion.current;
+    setCalculating(true);
     try {
       const response = await fetch(apiUrl("/api/calculate"), {
         method: "POST",
@@ -427,6 +498,7 @@ export default function App() {
       });
       if (!response.ok) throw new Error("calc_error");
       const data = await response.json();
+      if (version !== calculationVersion.current) return;
       setResult({
         apiTotal: data?.pegada_carbono_kg,
         apiCostTotal: data?.custo_total_brl,
@@ -436,9 +508,12 @@ export default function App() {
         apiBreakdown: Array.isArray(data?.breakdown) ? data.breakdown : [],
         calculatedAt: new Date().toISOString(),
       });
+      window.requestAnimationFrame(() => document.getElementById("resultados")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (calcError) {
       console.error(calcError);
-      setResult({ error: "network_error" });
+      if (version === calculationVersion.current) setResult({ error: "network_error" });
+    } finally {
+      setCalculating(false);
     }
   }
 
@@ -595,6 +670,7 @@ export default function App() {
   const totalItems = items.reduce((acc, item) => acc + item.quantidade, 0);
   const totalMaterials = materials.length;
   const totalCategories = categories.length;
+  const hasMissingMaterials = items.some((item) => !materials.some((material) => material.id === item.materialId));
   const numberFmt = new Intl.NumberFormat("pt-BR", {
     maximumFractionDigits: 2,
   });
@@ -731,80 +807,95 @@ export default function App() {
     ],
   };
 
-  function exportToExcel() {
-    if (breakdown.length === 0) return;
+  async function exportToExcel() {
+    if (breakdown.length === 0 || exporting || !result || result.error) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const XLSX = await import("xlsx");
 
-    const summaryRows = [
-      {
-        metric: "Pegada total (kgCO2eq)",
-        value: displayTotalImpact,
-        api_total: result?.apiTotal ?? "",
-      },
-      {
-        metric: "Custo total (R$)",
-        value: displayTotalCost,
-        api_total: "",
-      },
-      {
-        metric: "Itens com custo cadastrado",
-        value: displayPricedItems,
-        api_total: "",
-      },
-    ];
+      const summaryRows = [
+        {
+          metric: "Pegada total (kgCO2eq)",
+          value: displayTotalImpact,
+          api_total: result?.apiTotal ?? "",
+        },
+        {
+          metric: "Custo total (R$)",
+          value: displayTotalCost,
+          api_total: "",
+        },
+        {
+          metric: "Itens com custo cadastrado",
+          value: displayPricedItems,
+          api_total: "",
+        },
+      ];
 
-    const itemRows = breakdown.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      quantidade: item.quantidade,
-      unidade: item.unidade,
-      coeficiente: item.fator,
-      impacto_kgco2eq: item.impacto,
-      custo_unitario_brl: item.custoUnitario ?? "",
-      custo_total_brl: item.custoTotal ?? "",
-      impacto_por_real: item.impactoPorReal ?? "",
-    }));
+      const itemRows = breakdown.map((item) => ({
+        id: item.id,
+        nome: item.nome,
+        quantidade: item.quantidade,
+        unidade: item.unidade,
+        coeficiente: item.fator,
+        impacto_kgco2eq: item.impacto,
+        custo_unitario_brl: item.custoUnitario ?? "",
+        custo_total_brl: item.custoTotal ?? "",
+        impacto_por_real: item.impactoPorReal ?? "",
+      }));
 
-    const topRows = topBreakdown.map((item) => ({
-      nome: item.nome,
-      impacto_kgco2eq: item.impacto,
-    }));
+      const topRows = topBreakdown.map((item) => ({
+        nome: item.nome,
+        impacto_kgco2eq: item.impacto,
+      }));
 
-    const comparisonRows = breakdown.map((item) => ({
-      nome: item.nome,
-      impacto_kgco2eq: item.impacto,
-      custo_total_brl: item.custoTotal ?? "",
-      impacto_por_real: item.impactoPorReal ?? "",
-    }));
+      const comparisonRows = breakdown.map((item) => ({
+        nome: item.nome,
+        impacto_kgco2eq: item.impacto,
+        custo_total_brl: item.custoTotal ?? "",
+        impacto_por_real: item.impactoPorReal ?? "",
+      }));
 
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.json_to_sheet(summaryRows),
-      "Resumo",
-    );
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.json_to_sheet(itemRows),
-      "Itens",
-    );
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.json_to_sheet(topRows),
-      "TopCarbono",
-    );
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.json_to_sheet(comparisonRows),
-      "CustoImpacto",
-    );
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.json_to_sheet(summaryRows),
+        "Resumo",
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.json_to_sheet(itemRows),
+        "Itens",
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.json_to_sheet(topRows),
+        "TopCarbono",
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.json_to_sheet(comparisonRows),
+        "CustoImpacto",
+      );
 
-    const fileName = `impacto_carbono_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    XLSX.writeFile(workbook, fileName);
+      const fileName = `impacto_carbono_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(workbook, fileName);
+    } catch (error) {
+      console.error(error);
+      setExportError("Não foi possível exportar o relatório. Tente novamente.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
     <div className="app-shell">
-      {!user ? (
+      {authRestoring ? (
+        <div className="session-loading" role="status">
+          <span className="loading-spinner" aria-hidden="true" />
+          <strong>Retomando sua sessão...</strong>
+        </div>
+      ) : !user ? (
         <div className="auth-layout">
           <section className="auth-brand-panel">
             <div>
@@ -962,11 +1053,11 @@ export default function App() {
               <div className="action-row">
                 <button
                   className="btn btn-light"
-                  onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
+                  onClick={() => error ? loadMaterials() : totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
                 >
                   <span className="btn-label">
                     <AppIcon name="add" />
-                    {totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
+                    {error ? "Recarregar materiais" : totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
                   </span>
                 </button>
                 <button
@@ -1039,16 +1130,23 @@ export default function App() {
                   <button
                     className="btn btn-outline-dark btn-sm"
                     onClick={exportToExcel}
-                    disabled={breakdown.length === 0}
+                    disabled={!result || Boolean(result.error) || exporting || calculating}
                   >
                     <span className="btn-label">
                       <AppIcon name="download" />
-                      Exportar Excel
+                      {exporting ? "Exportando..." : "Exportar Excel"}
                     </span>
                   </button>
                 }
               >
-                {!result ? (
+                {exportError && <div className="alert alert-danger app-alert" role="alert">{exportError}</div>}
+                {calculating ? (
+                  <div className="empty-state" role="status">
+                    <span className="loading-spinner" aria-hidden="true" />
+                    <strong>Calculando o impacto...</strong>
+                    <p className="mb-0">Estamos reunindo os dados de carbono e custo do projeto.</p>
+                  </div>
+                ) : !result ? (
                   <div className="empty-state">
                     <strong>O resultado aparecerá aqui.</strong>
                     <p className="mb-0">
@@ -1057,8 +1155,9 @@ export default function App() {
                     <a className="btn btn-outline-primary btn-sm" href="#composicao">Ir para composição</a>
                   </div>
                 ) : result.error ? (
-                  <div className="alert alert-danger app-alert mb-0" role="alert">
-                    Falha ao calcular impacto.
+                  <div className="alert alert-danger app-alert mb-0 load-error" role="alert">
+                    <span>Não foi possível calcular o impacto. Confira a conexão e tente novamente.</span>
+                    <button className="btn btn-outline-danger btn-sm" onClick={calculate}>Tentar novamente</button>
                   </div>
                 ) : (
                   <>
@@ -1302,7 +1401,17 @@ export default function App() {
                   </div>
                 </div>
 
-                {materials.length === 0 ? (
+                {loading ? (
+                  <div className="empty-state" role="status">
+                    <span className="loading-spinner" aria-hidden="true" />
+                    <strong>Carregando materiais...</strong>
+                  </div>
+                ) : error ? (
+                  <div className="empty-state empty-state--soft">
+                    <strong>Catálogo indisponível no momento.</strong>
+                    <p className="mb-0">Use “Tentar novamente” acima para recarregar os materiais.</p>
+                  </div>
+                ) : materials.length === 0 ? (
                   <div className="empty-state empty-state--soft">
                     <strong>Nenhum material cadastrado.</strong>
                     <p className="mb-0">
@@ -1338,15 +1447,31 @@ export default function App() {
                 actions={
                   <button
                     className="btn btn-primary btn-sm"
-                    onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
+                    onClick={() => error ? loadMaterials() : totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}
                   >
                     <span className="btn-label">
                       <AppIcon name="project" />
-                      {totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
+                      {error ? "Recarregar materiais" : totalMaterials === 0 ? "Cadastrar material" : "Adicionar item"}
                     </span>
                   </button>
                 }
               >
+                <div className="project-draft-bar">
+                  <div className="project-draft-bar__field">
+                    <label htmlFor="project-name">Nome do projeto</label>
+                    <input
+                      id="project-name"
+                      value={projectName}
+                      maxLength={80}
+                      onChange={(event) => setProjectName(event.target.value)}
+                      onBlur={() => setProjectName((name) => name.trim() || "Meu projeto")}
+                      aria-describedby="draft-status"
+                    />
+                  </div>
+                  <span id="draft-status" className={`draft-status ${draftSaved ? "is-saved" : "is-error"}`} role="status">
+                    {draftSaved ? "Salvo neste navegador" : "Não foi possível salvar neste navegador"}
+                  </span>
+                </div>
                 <div className="project-summary-strip">
                   <div>
                     <span>Itens</span>
@@ -1366,10 +1491,10 @@ export default function App() {
                   <div className="empty-state">
                     <strong>Seu projeto ainda está vazio.</strong>
                     <p className="mb-0">
-                      {totalMaterials === 0 ? "Cadastre um material e depois adicione ao projeto." : "Escolha um material e informe a quantidade usada."}
+                      {error ? "Os materiais estão indisponíveis. Tente recarregar o catálogo." : totalMaterials === 0 ? "Cadastre um material e depois adicione ao projeto." : "Escolha um material e informe a quantidade usada."}
                     </p>
-                    <button className="btn btn-primary btn-sm" onClick={() => totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}>
-                      {totalMaterials === 0 ? "Cadastrar material" : "Adicionar primeiro item"}
+                    <button className="btn btn-primary btn-sm" onClick={() => error ? loadMaterials() : totalMaterials === 0 ? setMaterialsModalOpen(true) : setAddItemModalOpen(true)}>
+                      {error ? "Recarregar materiais" : totalMaterials === 0 ? "Cadastrar material" : "Adicionar primeiro item"}
                     </button>
                   </div>
                 ) : (
@@ -1385,6 +1510,7 @@ export default function App() {
                               Item {index + 1}
                             </span>
                             <h3>{material ? material.nome : item.materialId}</h3>
+                            {!material && <p className="missing-material">Material não encontrado no catálogo. Remova este item para continuar.</p>}
                             <p>
                               {numberFmt.format(item.quantidade)}{" "}
                               {material?.unidade || "un"}
@@ -1411,19 +1537,22 @@ export default function App() {
                 )}
 
                 <div className="action-row mt-3">
+                  {hasMissingMaterials && <p className="missing-material mb-0">Remova os itens sem material cadastrado antes de calcular.</p>}
                   <button
                     className="btn btn-success flex-fill"
                     onClick={calculate}
-                    disabled={items.length === 0}
+                    disabled={items.length === 0 || hasMissingMaterials || calculating}
                   >
                     <span className="btn-label">
                       <AppIcon name="calculate" />
-                      Calcular impacto
+                      {calculating ? "Calculando..." : "Calcular impacto"}
                     </span>
                   </button>
                   <button
                     className="btn btn-outline-secondary flex-fill"
-                    onClick={() => setItems([])}
+                    onClick={() => {
+                      if (window.confirm("Limpar todos os itens deste projeto?")) setItems([]);
+                    }}
                     disabled={items.length === 0}
                   >
                     <span className="btn-label">
